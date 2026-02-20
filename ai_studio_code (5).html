@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Spectrum Vision - Fix Version</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@200;400;600&family=Outfit:wght@300;400;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    
+    <style>
+        body { 
+            font-family: 'Outfit', 'Kanit', sans-serif; 
+            background: #f8fafc;
+            min-height: 100vh;
+        }
+        .glass-panel { 
+            background: rgba(255, 255, 255, 0.9);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.4);
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.05);
+        }
+        canvas { 
+            width: 100% !important; 
+            height: auto !important; 
+            display: block;
+            border-radius: 1rem;
+        }
+        .canvas-container {
+            position: relative;
+            background: white;
+            border-radius: 1.5rem;
+            padding: 10px;
+            box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1);
+        }
+        .marker {
+            position: absolute;
+            width: 16px;
+            height: 16px;
+            border: 2px solid white;
+            background: rgba(0,0,0,0.3);
+            border-radius: 50%;
+            pointer-events: none;
+            z-index: 100;
+            transform: translate(-50%, -50%);
+        }
+        #drop-zone.drag-over {
+            background: #eef2ff;
+            border-color: #6366f1;
+        }
+    </style>
+</head>
+<body class="text-slate-800">
+
+    <nav class="p-6">
+        <div class="max-w-7xl mx-auto flex justify-between items-center glass-panel px-6 py-3 rounded-2xl">
+            <div class="flex items-center gap-2">
+                <div class="w-8 h-8 bg-indigo-600 rounded-lg flex items-center justify-center text-white">
+                    <i class="fa-solid fa-eye text-sm"></i>
+                </div>
+                <span class="text-lg font-bold">Spectrum Vision</span>
+            </div>
+            
+            <!-- ปุ่มกดเลือกไฟล์หลัก -->
+            <button onclick="document.getElementById('file-input').click()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-5 py-2 rounded-xl transition-all flex items-center gap-2 text-sm shadow-lg shadow-indigo-100">
+                <i class="fa-solid fa-plus"></i> เลือกรูปภาพ
+            </button>
+            <input type="file" id="file-input" accept="image/*" class="hidden">
+        </div>
+    </nav>
+
+    <main class="max-w-7xl mx-auto px-6 pb-12">
+        <!-- พื้นที่อัปโหลด (Drop Zone) -->
+        <div id="drop-zone" class="w-full aspect-[21/9] border-2 border-dashed border-slate-300 rounded-[2.5rem] flex flex-col items-center justify-center transition-all cursor-pointer hover:bg-white" onclick="document.getElementById('file-input').click()">
+            <div class="w-16 h-16 bg-indigo-50 text-indigo-500 rounded-full flex items-center justify-center mb-4 text-2xl">
+                <i class="fa-solid fa-cloud-arrow-up"></i>
+            </div>
+            <p class="text-slate-500 font-medium">ลากไฟล์รูปภาพมาวางที่นี่ หรือ <span class="text-indigo-600">คลิกเพื่อเลือกไฟล์</span></p>
+        </div>
+
+        <!-- พื้นที่แสดงผล (จะปรากฏเมื่อโหลดรูปแล้ว) -->
+        <div id="workspace" class="hidden mt-10 space-y-10">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
+                
+                <!-- ฝั่งซ้าย: รูปภาพเปรียบเทียบ -->
+                <div class="lg:col-span-8 space-y-8">
+                    <!-- Normal -->
+                    <div class="canvas-container group">
+                        <div class="absolute top-4 left-4 z-10 bg-indigo-600 text-white px-3 py-1 rounded-lg text-xs font-bold uppercase">คนตาปกติ</div>
+                        <div id="m-normal" class="marker hidden"></div>
+                        <canvas id="c-normal"></canvas>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <!-- Protanopia -->
+                        <div class="canvas-container group">
+                            <div class="absolute top-4 left-4 z-10 bg-slate-800 text-white px-3 py-1 rounded-lg text-xs font-bold uppercase">ตาบอดสีแดง</div>
+                            <button onclick="downloadImg('c-protan')" class="absolute top-4 right-4 z-10 w-8 h-8 bg-white rounded-full flex items-center justify-center shadow-lg opacity-0 group-hover:opacity-100 transition-all"><i class="fa-solid fa-download text-xs"></i></button>
+                            <div id="m-protan" class="marker hidden"></div>
+                            <canvas id="c-protan"></canvas>
+                        </div>
+                        <!-- Deuteranopia -->
+                        <div class="canvas-container group">
+                            <div class="absolute top-4 left-4 z-10 bg-slate-800 text-white px-3 py-1 rounded-lg text-xs font-bold uppercase">ตาบอดสีเขียว</div>
+                            <button onclick="downloadImg('c-deuteran')" class="absolute top-4 right-4 z-10 w-8 h-8 bg-white rounded-full flex items-center justify-center shadow-lg opacity-0 group-hover:opacity-100 transition-all"><i class="fa-solid fa-download text-xs"></i></button>
+                            <div id="m-deuteran" class="marker hidden"></div>
+                            <canvas id="c-deuteran"></canvas>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ฝั่งขวา: วิเคราะห์สี -->
+                <div class="lg:col-span-4">
+                    <div class="glass-panel rounded-[2rem] p-6 sticky top-24">
+                        <h3 class="text-lg font-bold mb-6 flex items-center gap-2"><i class="fa-solid fa-eye-dropper text-indigo-500"></i> วิเคราะห์ค่าสี</h3>
+                        
+                        <div class="space-y-4">
+                            <div class="p-4 bg-slate-50 rounded-2xl flex items-center gap-4">
+                                <div id="swatch-main" class="w-16 h-16 rounded-xl border-4 border-white shadow-sm"></div>
+                                <div>
+                                    <div id="hex-main" class="text-2xl font-bold tracking-tight">#------</div>
+                                    <div id="rgb-main" class="text-xs text-slate-400 font-mono italic">rgb(---, ---, ---)</div>
+                                </div>
+                            </div>
+
+                            <div class="grid grid-cols-2 gap-3">
+                                <div class="p-3 border border-slate-100 rounded-xl flex flex-col items-center">
+                                    <span class="text-[10px] font-bold text-slate-400 mb-2 uppercase">Protan View</span>
+                                    <div id="swatch-protan" class="w-full h-8 rounded-lg mb-1"></div>
+                                    <span id="hex-protan" class="text-[10px] font-mono">#---</span>
+                                </div>
+                                <div class="p-3 border border-slate-100 rounded-xl flex flex-col items-center">
+                                    <span class="text-[10px] font-bold text-slate-400 mb-2 uppercase">Deuter View</span>
+                                    <div id="swatch-deuteran" class="w-full h-8 rounded-lg mb-1"></div>
+                                    <span id="hex-deuteran" class="text-[10px] font-mono">#---</span>
+                                </div>
+                            </div>
+
+                            <button onclick="copyToClipboard()" class="w-full py-3 bg-slate-900 text-white rounded-xl text-sm font-bold hover:bg-indigo-600 transition-all mt-4">
+                                <i class="fa-regular fa-copy mr-1"></i> คัดลอกรหัสสี
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        const fileInput = document.getElementById('file-input');
+        const dropZone = document.getElementById('drop-zone');
+        const workspace = document.getElementById('workspace');
+
+        const canvases = {
+            normal: document.getElementById('c-normal'),
+            protan: document.getElementById('c-protan'),
+            deuteran: document.getElementById('c-deuteran')
+        };
+        const ctxs = {
+            normal: canvases.normal.getContext('2d', { willReadFrequently: true }),
+            protan: canvases.protan.getContext('2d', { willReadFrequently: true }),
+            deuteran: canvases.deuteran.getContext('2d', { willReadFrequently: true })
+        };
+
+        // --- ระบบอัปโหลดรูปภาพ ---
+        fileInput.addEventListener('change', handleFiles);
+        
+        // ลากและวาง
+        dropZone.addEventListener('dragover', (e) => { e.preventDefault(); dropZone.classList.add('drag-over'); });
+        dropZone.addEventListener('dragleave', () => { dropZone.classList.remove('drag-over'); });
+        dropZone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            dropZone.classList.remove('drag-over');
+            if (e.dataTransfer.files.length) {
+                fileInput.files = e.dataTransfer.files;
+                handleFiles();
+            }
+        });
+
+        function handleFiles() {
+            const file = fileInput.files[0];
+            if (!file || !file.type.startsWith('image/')) return;
+
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                const img = new Image();
+                img.onload = () => {
+                    dropZone.classList.add('hidden');
+                    workspace.classList.remove('hidden');
+                    
+                    // ปรับขนาด Canvas ให้พอดี
+                    const maxW = 1200;
+                    const scale = Math.min(1, maxW / img.width);
+                    const w = img.width * scale;
+                    const h = img.height * scale;
+
+                    Object.values(canvases).forEach(c => { c.width = w; c.height = h; });
+
+                    // วาดรูปต้นฉบับ
+                    ctxs.normal.drawImage(img, 0, 0, w, h);
+                    const originalData = ctxs.normal.getImageData(0, 0, w, h);
+
+                    // วาดรูปจำลอง
+                    drawSim(ctxs.protan, originalData, [0.56667, 0.43333, 0, 0.55833, 0.44167, 0, 0, 0.24167, 0.75833]);
+                    drawSim(ctxs.deuteran, originalData, [0.625, 0.375, 0, 0.7, 0.3, 0, 0, 0.3, 0.7]);
+                };
+                img.src = e.target.result;
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function drawSim(ctx, source, m) {
+            const out = new ImageData(new Uint8ClampedArray(source.data), source.width, source.height);
+            const d = out.data;
+            for (let i = 0; i < d.length; i += 4) {
+                const r = d[i], g = d[i+1], b = d[i+2];
+                d[i]   = r * m[0] + g * m[1] + b * m[2];
+                d[i+1] = r * m[3] + g * m[4] + b * m[5];
+                d[i+2] = r * m[6] + g * m[7] + b * m[8];
+            }
+            ctx.putImageData(out, 0, 0);
+        }
+
+        // --- ระบบวิเคราะห์สี ---
+        Object.keys(canvases).forEach(key => {
+            canvases[key].addEventListener('click', (e) => {
+                const rect = canvases[key].getBoundingClientRect();
+                const x = Math.floor((e.clientX - rect.left) * (canvases[key].width / rect.width));
+                const y = Math.floor((e.clientY - rect.top) * (canvases[key].height / rect.height));
+
+                // อัปเดต Marker
+                const px = (e.clientX - rect.left) / rect.width * 100;
+                const py = (e.clientY - rect.top) / rect.height * 100;
+                
+                ['normal', 'protan', 'deuteran'].forEach(k => {
+                    const m = document.getElementById('m-' + k);
+                    m.classList.remove('hidden');
+                    m.style.left = px + '%'; m.style.top = py + '%';
+
+                    const pix = ctxs[k].getImageData(x, y, 1, 1).data;
+                    const hex = "#" + ((1 << 24) + (pix[0] << 16) + (pix[1] << 8) + pix[2]).toString(16).slice(1).toUpperCase();
+                    
+                    if(k === 'normal') {
+                        document.getElementById('swatch-main').style.background = hex;
+                        document.getElementById('hex-main').innerText = hex;
+                        document.getElementById('rgb-main').innerText = `rgb(${pix[0]},${pix[1]},${pix[2]})`;
+                    } else {
+                        document.getElementById('swatch-' + k).style.background = hex;
+                        document.getElementById('hex-' + k).innerText = hex;
+                    }
+                });
+            });
+        });
+
+        function downloadImg(id) {
+            const a = document.createElement('a');
+            a.download = id + '-sim.png';
+            a.href = document.getElementById(id).toDataURL();
+            a.click();
+        }
+
+        function copyToClipboard() {
+            const h = document.getElementById('hex-main').innerText;
+            if(h === '#------') return;
+            navigator.clipboard.writeText(h);
+            alert('คัดลอก ' + h + ' แล้ว');
+        }
+    </script>
+</body>
+</html>
